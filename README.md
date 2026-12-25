@@ -76,3 +76,9 @@ A smaller variance gives that observation a larger contribution. The left-hand p
 ![Gaussian fusion and seeded Kalman example](fusion_example.svg)
 
 `python plot_fusion.py` regenerates both panels. The particular synthetic realisation cannot establish performance for correlated noise or different dynamics.
+
+## Mathematical textbook introduction
+
+[Read the mathematical introduction (PDF)](docs/Textbook-Introduction.pdf) · [LaTeX source](docs/Textbook-Introduction.tex).
+
+The companion develops the mathematical foundations, worked examples, figures, implementation changes and limitations.

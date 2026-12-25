@@ -1,0 +1,217 @@
+\documentclass[11pt,a4paper]{article}
+% Standalone source: compile twice with pdflatex.
+% Standard Computer Modern Type 1 maps also work in minimal TeX installations.
+\ifdefined\pdfmapfile
+\pdfmapfile{=cm.map}
+\pdfmapfile{+cmextra.map}
+\pdfmapfile{+latxfont.map}
+\pdfmapfile{+symbols.map}
+\fi
+\usepackage{amsmath,amssymb,amsthm,mathtools,booktabs,tabularx,array}
+\usepackage[a4paper,top=24mm,bottom=25mm,left=25mm,right=25mm,headheight=15pt]{geometry}
+\usepackage{microtype,xcolor,fancyhdr,titlesec,enumitem,tikz,pgfplots}
+\usetikzlibrary{arrows.meta,positioning,calc,patterns,decorations.pathreplacing}
+\pgfplotsset{compat=1.18,every axis/.append style={font=\small,
+  tick label style={font=\footnotesize},label style={font=\small},
+  axis line style={black!60}, grid=major, grid style={black!10},
+  legend style={font=\small,draw=none},width=.86\linewidth,height=5.8cm}}
+\definecolor{ink}{HTML}{172C43}
+\definecolor{teal}{HTML}{137A80}
+\definecolor{ochre}{HTML}{B36C35}
+\definecolor{muted}{HTML}{536273}
+\usepackage[colorlinks=true,linkcolor=teal,citecolor=teal,urlcolor=teal,breaklinks=true]{hyperref}
+\usepackage{url}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt plus 1pt}
+\setlength{\textfloatsep}{11pt}
+\setlength{\intextsep}{11pt}
+\setlist[itemize]{leftmargin=*,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=*,itemsep=3pt,topsep=3pt}
+\titleformat{\section}{\Large\bfseries\color{ink}}{\thesection}{.75em}{}
+\titleformat{\subsection}{\large\bfseries\color{teal}}{\thesubsection}{.65em}{}
+\titlespacing*{\section}{0pt}{16pt plus 2pt}{6pt}
+\titlespacing*{\subsection}{0pt}{12pt plus 1pt}{4pt}
+\newtheorem{proposition}{Proposition}[section]
+\theoremstyle{definition}
+\newtheorem{example}{Worked example}[section]
+\newtheorem{definition}{Definition}[section]
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\newcommand{\abs}[1]{\left|#1\right|}
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\trans}{^{\mathsf T}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\note}[2]{%
+  \par\smallskip\noindent\textcolor{teal}{\rule{\linewidth}{0.8pt}}%
+  \par\textbf{\color{ink}#1.}\ #2\par\noindent\textcolor{teal}{\rule{\linewidth}{0.5pt}}\par\smallskip}
+\raggedbottom
+\emergencystretch=2em
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{muted}\textsc{Mathematical study notes}}
+\fancyhead[R]{\small\color{muted}\shorttitle}
+\fancyfoot[L]{\small\color{muted} Repository companion}
+\fancyfoot[R]{\small\color{muted}\thepage}
+\renewcommand{\headrulewidth}{.35pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\newcommand{\shorttitle}{Gaussian fusion and filtering}
+\hypersetup{pdftitle={Bayesian data fusion},pdfauthor={Adam James Sheppard}}
+
+\begin{document}
+\thispagestyle{empty}
+\vspace*{10mm}
+{\color{teal}\rule{\linewidth}{2.2pt}}\par
+\vspace{8mm}
+{\large\textsc{\color{muted} Mathematical study notes}}\par
+\vspace{12mm}
+{\fontsize{31}{37}\selectfont\bfseries\color{ink} Bayesian data fusion\par}
+\vspace{4mm}
+{\Large\color{muted} Precision, conditional probability and dynamical state estimation\par}
+\vspace{12mm}
+{\large Adam James Sheppard\par}
+{\small Repository companion \quad / \quad December 2026\par}
+\vspace{12mm}
+\begin{center}
+\color{ink}\Large
+\[
+p(z\mid y_1,\ldots,y_m)\propto p(z)\prod_{i=1}^m p(y_i\mid z).
+\]
+\end{center}
+\vspace{5mm}
+\noindent\textbf{\color{teal}Scope.} Introduces the mathematics of linear Gaussian fusion, derives recursive filtering, explains where nonlinear approximations enter, and connects each result to the corrected teaching implementation.
+\vfill
+{\small\color{muted}\textbf{Repository}\par
+\href{https://github.com/AdamJamesSheppard/Data-Fusion}{\texttt{GitHub repository}}\par
+\vspace{2mm}
+This introductory monograph is an educational companion to the code and research record. Analytic examples and previously reported numerical observations are identified separately. No new scientific qualification is implied.}
+\par\vspace{5mm}{\color{teal}\rule{\linewidth}{0.8pt}}
+\clearpage
+\tableofcontents
+\clearpage
+
+\section{What is being fused?}
+Suppose there is an unknown state $z\in\R^d$ and observations $y_i\in\R^{m_i}$ from several sensors. The fundamental distinction is between uncertainty about the state and uncertainty in an observation conditional on that state. Sensor noise need not have the same distribution as the posterior.
+
+In the simple identity-observation model used in \texttt{gaussian\_fusion.py}, $y_i=z+\varepsilon_i$, with independent Gaussian errors
+\[
+ \varepsilon_i\sim\mathcal N(0,R_i),\qquad R_i=R_i\trans\succ0.
+\]
+Conditional independence gives the product likelihood. It must be justified rather than inferred merely because sensors have different names. Bayes' formula is
+\[
+ p(z\mid y)=\frac{p(z)p(y\mid z)}{\int p(v)p(y\mid v)\dd v}.
+\]
+If a flat improper prior is used, the posterior can nonetheless be proper when the combined likelihood is integrable. In the identity-observation Gaussian case at least one positive-definite covariance suffices.
+
+\section{Precision weighting from first principles}
+Let an optional prior be $\mathcal N(m_0,P_0)$ with $P_0\succ0$. Dropping terms independent of $z$, the negative twice log posterior is
+\begin{align*}
+ \sum_i(y_i-z)\trans R_i^{-1}(y_i-z)
+ +(z-m_0)\trans P_0^{-1}(z-m_0)
+ &=z\trans Jz-2z\trans h+C,\\
+ J&=P_0^{-1}+\sum_iR_i^{-1},\\
+ h&=P_0^{-1}m_0+\sum_i R_i^{-1}y_i .
+\end{align*}
+Complete the square:
+\[
+ z\trans Jz-2z\trans h=(z-J^{-1}h)\trans J(z-J^{-1}h)-h\trans J^{-1}h.
+\]
+Since $J$ is positive definite,
+\[
+ m=J^{-1}h,\qquad P=J^{-1}.
+\]
+This is an exact distributional result under the stated assumptions. Without a proper prior, remove its two information contributions. An inverse appearing in a derivation does not require its explicit formation in a computer program: solve the corresponding systems.
+
+\begin{example}[Two scalar sensors]
+Let $y_1=0$, $y_2=2$, $r_1=1$, $r_2=9$. With a flat prior, $J=10/9$, $h=2/9$, and
+\[
+ m=0.2,\qquad P=0.9.
+\]
+The more precise sensor carries weight $0.9$. With equal variances, the fused mean is their midpoint and its variance is half the single-sensor variance. Counting a sensor twice falsely inflates precision; it creates a stronger likelihood without a new independent measurement.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[xlabel={State $z$},ylabel={Density},domain=-5:7,samples=100,legend pos=north east]
+\addplot[teal,thick]{exp(-x^2/2)/sqrt(2*pi)};\addlegendentry{$\mathcal N(0,1)$}
+\addplot[ochre,thick]{exp(-(x-2)^2/18)/sqrt(18*pi)};\addlegendentry{$\mathcal N(2,9)$}
+\addplot[black,thick,dashed]{exp(-(x-.2)^2/1.8)/sqrt(1.8*pi)};\addlegendentry{Posterior}
+\end{axis}
+\end{tikzpicture}
+\caption{Analytical Gaussian example. The posterior combines two likelihoods and a flat prior, rather than averaging their densities.}
+\end{figure}
+
+\subsection{General observation operators and dependence}
+With $y_i=H_i z+\varepsilon_i$, the terms become
+\[
+ J=P_0^{-1}+\sum_i H_i\trans R_i^{-1}H_i,\qquad
+ h=P_0^{-1}m_0+\sum_i H_i\trans R_i^{-1}y_i.
+\]
+A proper prior ensures $J\succ0$ even if some directions are unobserved. With a flat prior, the stacked observation operator must have full column rank for a proper Gaussian posterior. If errors are correlated, stack the $y_i$ and use the full block covariance $R$; cross-covariances cannot simply be neglected. This generalisation is outside the identity-observation utility's declared interface.
+
+\section{Filtering: the state changes with time}
+The probability model becomes
+\[
+ x_k=F_kx_{k-1}+w_k,\qquad y_k=H_kx_k+v_k,
+\]
+where $w_k\sim\mathcal N(0,Q_k)$ and $v_k\sim\mathcal N(0,R_k)$ are mutually independent and independent of the preceding state. Suppose $x_{k-1}\mid y_{1:k-1}\sim\mathcal N(m_{k-1},P_{k-1})$. The forecast has mean and covariance
+\[
+ m_k^-=F_km_{k-1},\qquad P_k^-=F_kP_{k-1}F_k\trans+Q_k.
+\]
+The innovation is $y_k-H_km_k^-$. Its covariance is $S_k=H_kP_k^-H_k\trans+R_k$. The cross covariance between the forecast state and innovation is $P_k^-H_k\trans$. Conditioning the joint Gaussian gives the Kalman update \cite{kalman,ss}:
+\begin{align}
+ K_k&=P_k^-H_k\trans S_k^{-1},\\
+ m_k&=m_k^-+K_k(y_k-H_km_k^-),\\
+ P_k&=(I-K_kH_k)P_k^-(I-K_kH_k)\trans+K_kR_kK_k\trans.
+\end{align}
+The final expression is the Joseph form. Both terms are positive semidefinite if the forecast and observation covariances are so. It is therefore a useful numerical formulation, though floating-point symmetry and conditioning still require attention.
+
+\section{Nonlinear dynamics and the extended Kalman filter}
+Let $x_k=M_h(x_{k-1})+w_k$, where $M_h$ is a numerical transition. The extended Kalman filter uses the local approximation
+\[
+ M_h(x)\approx M_h(m)+J_h(x-m),\quad J_h=DM_h(m).
+\]
+The covariance forecast is approximated by $J_hPJ_h\trans+Q$. For the Lorenz-96 simulation in the repository, the vector field is
+\[
+ \dot x_i=(x_{i+1}-x_{i-2})x_{i-1}-x_i+F
+\]
+with cyclic indices. The transition is RK4. Differentiating the transition itself by centred differences gives
+\[
+ (J_h)_{\cdot j}\approx
+ \frac{M_h(m+\delta_j e_j)-M_h(m-\delta_j e_j)}{2\delta_j}.
+\]
+The truncation error is locally second order for smooth transitions, but shrinking $\delta_j$ indefinitely increases cancellation error. Using the identity as the transition Jacobian would neglect the nonlinear dynamics.
+
+\begin{center}
+\begin{tikzpicture}[>=Latex,node distance=9mm,b/.style={draw=teal,rounded corners,align=center,fill=teal!5,text width=35mm,minimum height=13mm}]
+\node[b](a){Previous posterior\\$(m,P)$};
+\node[b,right=of a](b){Forecast via $M_h$\\$(m^-,P^-)$};
+\node[b,right=of b](c){Observe and\\condition};
+\draw[->,thick](a)--(b);\draw[->,thick](b)--(c);
+\draw[->,thick](c.south)--++(0,-.7)-| (a.south);
+\node[above=2mm of c,align=center]{$y_k,R$};
+\end{tikzpicture}
+\end{center}
+The EKF is a local Gaussian approximation. Even if the observation noise is Gaussian, nonlinear dynamics can generate a multimodal or non-Gaussian forecast. This distinction explains why a full-density Bayesian method can be scientifically different from Gaussian fusion.
+
+\clearpage
+\section{The code changes and their interpretation}
+The corrected fusion utility counts each sensor once, validates positive-definite covariances, and handles an explicitly optional prior. The Lorenz-96 filter advances the nonlinear transition, uses its numerical Jacobian and reports measurement and estimate errors separately. The portfolio review also scaled scalar sensor precisions by the smallest standard deviation to avoid unnecessarily large reciprocals; the final variance must still be representable in floating point.
+
+\texttt{plot\_fusion.py} regenerates the Gaussian example and a seeded synthetic filter comparison. The example uses independently generated sensor noise and a chosen model-error covariance. Thirteen earlier unit tests passed for the fusion and filter code, including permutation invariance, analytic posterior checks, Joseph covariance, invalid noise and repeatability.
+
+\subsection{Questions for deeper investigation}
+Derive the posterior variance for two scalar sensors with correlation coefficient $c$ by inverting their $2\times2$ covariance. Compare the resulting information with the independence assumption. Then take a two-mode prior and a Gaussian likelihood and show explicitly that the posterior need not be Gaussian. These exercises expose the assumptions that the simple method requires.
+
+\note{Limitation}{The synthetic example is a software and educational demonstration. It supplies neither a calibrated noise model for real sensors nor a general claim that the EKF is superior to full-density filtering.}
+
+\begin{thebibliography}{99}
+\bibitem{kalman} R. E. Kalman (1960). A new approach to linear filtering and prediction problems. \emph{Journal of Basic Engineering}, 82, 35--45. \href{https://doi.org/10.1115/1.3662552}{DOI: 10.1115/1.3662552.}
+\bibitem{ss} S. S\"arkk\"a and L. Svensson (2023). \emph{Bayesian Filtering and Smoothing}, second edition. Cambridge University Press. \href{https://doi.org/10.1017/9781108917407}{DOI: 10.1017/9781108917407.}
+\end{thebibliography}
+\end{document}
