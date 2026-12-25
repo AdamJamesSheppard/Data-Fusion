@@ -64,3 +64,15 @@ its seeded synthetic experiment remains a teaching demonstration, not scientific
 
 ## Entry-point repairs — 15 October 2026
 The notebook now delegates to the tested independent-Gaussian utility and corrects the precision derivation. The sensor-filter example now uses the nonlinear RK4 transition and reports filter errors separately. Historical versions remain available in Git history.
+
+## How to interpret the fusion
+
+In one dimension, independent observations with variances $r_1,r_2$ give
+
+$$\hat z=\frac{y_1/r_1+y_2/r_2}{1/r_1+1/r_2},\qquad P=(1/r_1+1/r_2)^{-1}.$$
+
+A smaller variance gives that observation a larger contribution. The left-hand plot uses two fixed likelihoods; the right-hand plot compares observations and state estimates on a seeded synthetic trajectory.
+
+![Gaussian fusion and seeded Kalman example](fusion_example.svg)
+
+`python plot_fusion.py` regenerates both panels. The particular synthetic realisation cannot establish performance for correlated noise or different dynamics.

@@ -35,12 +35,18 @@ def fuse_measurements(measurements, noise_stds):
     """Return precision-weighted measurement and its isotropic noise variance."""
     values = np.asarray(measurements, dtype=float)
     stds = np.asarray(noise_stds, dtype=float)
-    if stds.ndim != 1 or len(stds) != len(values) or not len(stds):
+    if values.ndim < 1 or stds.ndim != 1 or len(stds) != len(values) or not len(stds):
         raise ValueError("Supply one standard deviation per sensor")
     if not np.isfinite(stds).all() or np.any(stds <= 0) or not np.isfinite(values).all():
         raise ValueError("Require finite measurements and positive finite standard deviations")
-    precision = 1/stds**2
-    return np.tensordot(precision/precision.sum(), values, axes=(0, 0)), float(1/precision.sum())
+    # Scaling avoids overflowing 1/sigma^2 for small standard deviations.
+    scale = stds.min()
+    precision = (scale/stds)**2
+    weights = precision/precision.sum()
+    variance = float(scale**2/precision.sum())
+    if not np.isfinite(variance) or variance <= 0:
+        raise ValueError("Fused variance is outside floating-point range")
+    return np.tensordot(weights, values, axes=(0, 0)), variance
 
 
 def update(x, covariance, observation, variance):
